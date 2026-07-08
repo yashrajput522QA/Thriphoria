@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Automation Challenge</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
+      .container { max-width: 980px; margin: 0 auto; padding: 24px; }
+      .topbar { display: flex; gap: 12px; margin-bottom: 24px; }
+      .tab { padding: 10px 16px; border: none; border-radius: 999px; background: #374151; color: white; cursor: pointer; }
+      .tab.active { background: #7c3aed; }
+      .card { background: #1f2937; border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+      .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+      button { padding: 10px 14px; border: none; border-radius: 10px; background: #2563eb; color: white; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #4b5563; margin-left: 8px; }
+      .panel { display: none; }
+      .panel.active { display: block; }
+      .list { padding: 0; list-style: none; display: grid; gap: 8px; }
+      .list li { padding: 8px 12px; border-radius: 8px; background: #374151; }
+      .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; }
+      .modal-backdrop.open { display: flex; }
+      .modal { background: #fff; color: #111827; border-radius: 12px; padding: 20px; width: min(480px, 90vw); box-shadow: 0 10px 20px rgba(0,0,0,0.25); }
+      .modal.second { z-index: 2; }
+      .hidden { display: none; }
+      .message { margin-top: 12px; font-weight: 600; }
+      .status { margin-top: 8px; color: #cbd5e1; }
+      .panel h2 { margin-top: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎯 Playwright Automation Challenge</h1>
+      <div class="topbar">
+        <button class="tab active" data-tab="timing">⏱️ Timing Challenges</button>
+        <button class="tab" data-tab="selectors">🎯 Flaky Selectors</button>
+        <button class="tab" data-tab="responsive">📱 Responsive</button>
+      </div>
+
+      <section class="panel active" data-panel="timing">
+        <div class="card">
+          <h2>Delayed Button Activation</h2>
+          <div class="actions">
+            <button id="start-process">Start Process</button>
+            <button id="confirm-action" disabled>Confirm Action</button>
+          </div>
+          <div class="status" id="timing-status">Confirmations: 0</div>
+          <div class="message" id="timing-message"></div>
+        </div>
+
+        <div class="card">
+          <h2>Lazy Loaded List</h2>
+          <button id="load-more">Load More Items</button>
+          <div class="status" id="list-status">Total items: 0</div>
+          <ul class="list" id="item-list"></ul>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="selectors">
+        <div class="card">
+          <h2>Dynamic ID Handling</h2>
+          <div class="actions">
+            <button id="regenerate-ids">Regenerate All IDs</button>
+            <label for="choice-select">Pick an option</label>
+            <select id="choice-select">
+              <option value="alpha">Alpha</option>
+              <option value="beta">Beta</option>
+              <option value="gamma">Gamma</option>
+            </select>
+          </div>
+          <div class="status" id="selection-status">Selection: Alpha</div>
+        </div>
+
+        <div class="card">
+          <h2>Conditional Render</h2>
+          <div class="actions">
+            <button id="admin-login">Admin User</button>
+            <button id="standard-login">Standard User</button>
+            <button id="logout-btn" class="hidden">Logout</button>
+          </div>
+          <div class="status" id="auth-status">Please choose a user.</div>
+          <div class="panel active" id="admin-panel" style="display:none; margin-top:12px; padding:12px; border-radius:8px; background:#0f766e;">
+            <h3>Admin Panel</h3>
+            <p>Only admins see this panel.</p>
+          </div>
+          <div class="panel active" id="standard-panel" style="display:none; margin-top:12px; padding:12px; border-radius:8px; background:#4338ca;">
+            <h3>Standard Panel</h3>
+            <p>Standard users see this panel.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="responsive">
+        <div class="card">
+          <h2>Modal Confirmation Flow</h2>
+          <button id="open-modal">Open Modal</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal" id="modal-root" role="dialog" aria-modal="true">
+        <h3>Primary Modal</h3>
+        <p>Use the details button below.</p>
+        <button id="show-details">Show Details</button>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="nested-modal-backdrop">
+      <div class="modal second" id="nested-modal" role="dialog" aria-modal="true">
+        <h3>Nested Modal</h3>
+        <p>Confirm the action.</p>
+        <button id="confirm-modal">Confirm</button>
+      </div>
+    </div>
+
+    <script>
+      const tabs = [...document.querySelectorAll('.tab')];
+      const panels = [...document.querySelectorAll('.panel[data-panel]')];
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => t.classList.toggle('active', t === tab));
+          panels.forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === tab.dataset.tab));
+        });
+      });
+
+      const timingStatus = document.getElementById('timing-status');
+      const timingMessage = document.getElementById('timing-message');
+      const startProcess = document.getElementById('start-process');
+      const confirmAction = document.getElementById('confirm-action');
+
+      startProcess.addEventListener('click', () => {
+        startProcess.disabled = true;
+        confirmAction.disabled = true;
+        timingMessage.textContent = '';
+        setTimeout(() => {
+          confirmAction.disabled = false;
+          timingMessage.textContent = 'Confirm action is now available';
+        }, 1200);
+      });
+
+      confirmAction.addEventListener('click', () => {
+        const count = Number(timingStatus.textContent.replace(/\D/g, '')) + 1;
+        timingStatus.textContent = `Confirmations: ${count}`;
+        timingMessage.textContent = 'Success! Action confirmed.';
+        confirmAction.disabled = true;
+      });
+
+      const loadMore = document.getElementById('load-more');
+      const listStatus = document.getElementById('list-status');
+      const itemList = document.getElementById('item-list');
+      let itemCount = 0;
+      loadMore.addEventListener('click', () => {
+        loadMore.disabled = true;
+        setTimeout(() => {
+          const additions = 5;
+          for (let index = 0; index < additions; index += 1) {
+            itemCount += 1;
+            const status = itemCount % 3 === 0 ? 'pending' : itemCount % 2 === 0 ? 'active' : 'inactive';
+            const item = document.createElement('li');
+            item.textContent = `Item ${itemCount} — status ${status}`;
+            itemList.appendChild(item);
+          }
+          listStatus.textContent = `Total items: ${itemCount}`;
+          loadMore.disabled = false;
+        }, 400);
+      });
+
+      const select = document.getElementById('choice-select');
+      const selectionStatus = document.getElementById('selection-status');
+      select.addEventListener('change', () => {
+        selectionStatus.textContent = `Selection: ${select.options[select.selectedIndex].text}`;
+      });
+
+      const regenerateIds = document.getElementById('regenerate-ids');
+      regenerateIds.addEventListener('click', () => {
+        const options = [...select.options];
+        const shuffled = [...options].sort(() => Math.random() - 0.5);
+        select.innerHTML = '';
+        shuffled.forEach((option) => select.appendChild(option));
+        selectionStatus.textContent = `Selection: ${select.options[select.selectedIndex].text}`;
+      });
+
+      const adminLogin = document.getElementById('admin-login');
+      const standardLogin = document.getElementById('standard-login');
+      const logoutBtn = document.getElementById('logout-btn');
+      const adminPanel = document.getElementById('admin-panel');
+      const standardPanel = document.getElementById('standard-panel');
+      const authStatus = document.getElementById('auth-status');
+
+      const showPanel = (type) => {
+        adminPanel.style.display = type === 'admin' ? 'block' : 'none';
+        standardPanel.style.display = type === 'standard' ? 'block' : 'none';
+        authStatus.textContent = type === 'admin' ? 'Signed in as Admin.' : 'Signed in as Standard User.';
+        logoutBtn.classList.remove('hidden');
+      };
+
+      adminLogin.addEventListener('click', () => showPanel('admin'));
+      standardLogin.addEventListener('click', () => showPanel('standard'));
+      logoutBtn.addEventListener('click', () => {
+        adminPanel.style.display = 'none';
+        standardPanel.style.display = 'none';
+        authStatus.textContent = 'Please choose a user.';
+        logoutBtn.classList.add('hidden');
+      });
+
+      const modalBackdrop = document.getElementById('modal-backdrop');
+      const nestedModalBackdrop = document.getElementById('nested-modal-backdrop');
+      const openModal = document.getElementById('open-modal');
+      const showDetails = document.getElementById('show-details');
+      const confirmModal = document.getElementById('confirm-modal');
+
+      openModal.addEventListener('click', () => {
+        modalBackdrop.classList.add('open');
+      });
+
+      showDetails.addEventListener('click', () => {
+        nestedModalBackdrop.classList.add('open');
+      });
+
+      confirmModal.addEventListener('click', () => {
+        modalBackdrop.classList.remove('open');
+        nestedModalBackdrop.classList.remove('open');
+        const result = document.createElement('div');
+        result.className = 'message';
+        result.textContent = 'Result: confirmed';
+        document.querySelector('.container').appendChild(result);
+      });
+    </script>
+  </body>
+</html>
